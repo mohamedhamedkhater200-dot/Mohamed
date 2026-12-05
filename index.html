@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Small Business Tracker</title>
+  <meta name="description" content="Track income, expenses, debts and profit for your small business.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" id="brandMark" data-setting="brandMark">₿</div>
+        <div><strong id="brandName" data-setting="businessName">7MOODY</strong><small id="brandTag" data-setting="tagline">SMALL BUSINESS</small></div>
+      </div>
+      <div class="workspace-label" data-i18n="workspace">WORKSPACE</div>
+      <nav>
+        <button class="nav-item active" data-view="dashboard"><span>▦</span><b data-i18n="dashboard">Dashboard</b></button>
+        <button class="nav-item" data-view="transactions"><span>⇄</span><b data-i18n="transactions">Transactions</b></button>
+        <button class="nav-item" data-view="reports"><span>▥</span><b data-i18n="reports">Reports</b></button>
+        <button class="nav-item" data-view="debts"><span>⇋</span><b data-i18n="debts">Debts</b></button>
+        <button class="nav-item hidden" data-view="users"><span>👤</span><b data-i18n="users">Users</b></button>
+        <button class="nav-item" data-view="settings"><span>⚙</span><b data-i18n="settings">Settings</b></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="account-box hidden" id="accountBox">
+          <div class="avatar" id="accountAvatar">?</div>
+          <div class="account-info"><strong id="accountName"></strong><span class="role-pill user" id="accountRole"></span></div>
+          <button type="button" class="action-btn" id="logoutBtn" title="Log out" aria-label="Log out">⏻</button>
+        </div>
+        <div class="side-note"><span class="status-dot"></span><span data-i18n="databaseConnected">Database connected</span></div>
+        <small>BizTrack v2.0</small>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
+        <div><div class="eyebrow" data-i18n="overview">BUSINESS OVERVIEW</div><h1 id="pageTitle">Dashboard</h1></div>
+        <div class="top-actions">
+          <button class="language-btn" id="editModeBtn" type="button">✎ Edit texts</button>
+          <button class="language-btn" id="themeToggle" type="button" aria-label="Toggle theme">☾</button>
+          <button class="language-btn" id="languageToggle">عربي</button>
+          <a class="export-btn" href="api/export" data-i18n="exportCsv">↓ Export CSV</a>
+          <button class="primary-btn" id="topAdd">＋ <span data-i18n="addTransaction">Add transaction</span></button>
+        </div>
+      </header>
+      <div class="edit-banner hidden" id="editBanner"></div>
+
+      <section id="dashboardView" class="view">
+        <div class="welcome-row">
+          <div><h2 data-i18n="financialSnapshot">Financial snapshot</h2><p data-i18n="snapshotDesc">Track your business performance at a glance.</p></div>
+          <div class="date-filter"><label for="dashboardMonth" data-i18n="period">PERIOD</label><input type="month" id="dashboardMonth"></div>
+        </div>
+        <div class="stats-grid" data-widget="stats">
+          <article class="stat-card"><div class="stat-top"><span data-i18n="totalIncome">Total income</span><span class="stat-icon income-icon">↗</span></div><strong id="incomeTotal">0.00</strong><small data-i18n="moneyReceived">Money received</small><em class="delta" id="incomeDelta"></em></article>
+          <article class="stat-card"><div class="stat-top"><span data-i18n="totalExpenses">Total expenses</span><span class="stat-icon expense-icon">↘</span></div><strong id="expenseTotal">0.00</strong><small data-i18n="moneySpent">Money spent</small><em class="delta" id="expenseDelta"></em></article>
+          <article class="stat-card"><div class="stat-top"><span data-i18n="netProfit">Net profit</span><span class="stat-icon profit-icon">◈</span></div><strong id="profitTotal">0.00</strong><small data-i18n="incomeMinusExpenses">Income minus expenses</small><em class="delta" id="profitDelta"></em></article>
+          <article class="stat-card"><div class="stat-top"><span data-i18n="transactionsCount">Transactions</span><span class="stat-icon count-icon">≡</span></div><strong id="transactionCount">0</strong><small data-i18n="recordedEntries">Recorded entries</small></article>
+        </div>
+
+        <article class="panel goal-panel" data-widget="goal">
+          <div class="panel-heading">
+            <div><h3 data-i18n="goalTitle">Monthly profit goal</h3><p id="goalText"></p></div>
+            <label class="goal-edit"><span data-i18n="monthlyGoal">Goal</span><input type="number" id="goalInput" min="0" step="100" placeholder="0"></label>
+          </div>
+          <div class="goal-track"><div class="goal-fill" id="goalFill"></div><span class="goal-pct" id="goalPct"></span></div>
+          <div class="goal-scale"><span>0</span><span id="goalMax"></span></div>
+        </article>
+
+        <div class="charts-grid" data-widget="charts">
+          <article class="panel chart-panel"><div class="panel-heading"><div><h3 data-i18n="cashFlow">Cash flow</h3><p data-i18n="cashFlowDesc">Income vs. expenses over time</p></div><span class="legend"><select class="mini-select" id="cashType" aria-label="Chart type"><option value="bar" data-i18n="chartBar">Bars</option><option value="line" data-i18n="chartLine">Line</option></select><i class="legend-income"></i><span data-i18n="income">Income</span><i class="legend-expense"></i><span data-i18n="expenses">Expenses</span></span></div><div class="chart-wrap"><canvas id="cashFlowChart"></canvas></div></article>
+          <article class="panel chart-panel"><div class="panel-heading"><div><h3 data-i18n="expenseBreakdown">Expense breakdown</h3><p data-i18n="expenseBreakdownDesc">Where your money goes</p></div></div><div class="chart-wrap doughnut-wrap"><canvas id="categoryChart"></canvas></div><div id="categoryEmpty" class="empty-chart" data-i18n="noExpenseData">No expense data yet</div></article>
+        </div>
+
+        <article class="panel" data-widget="insights">
+          <div class="panel-heading"><div><h3 data-i18n="insights">Smart insights</h3><p data-i18n="insightsDesc">Quick observations from your numbers</p></div></div>
+          <ul class="insights" id="insightsList"></ul>
+        </article>
+
+        <article class="panel recent-panel" data-widget="recent"><div class="panel-heading"><div><h3 data-i18n="recentTransactions">Recent transactions</h3><p data-i18n="recentDesc">Your latest business activity</p></div><button class="text-btn" data-go="transactions" data-i18n="viewAll">View all →</button></div><div class="table-scroll"><table><thead><tr><th data-i18n="date">DATE</th><th data-i18n="category">CATEGORY</th><th data-i18n="description">DESCRIPTION</th><th data-i18n="type">TYPE</th><th class="align-end" data-i18n="amount">AMOUNT</th></tr></thead><tbody id="recentTable"></tbody></table></div><div id="recentEmpty" class="empty-state" data-i18n="emptyTransactions">No transactions yet. Add your first one.</div></article>
+      </section>
+
+      <section id="transactionsView" class="view hidden">
+        <div class="section-intro"><div><h2 data-i18n="allTransactions">All transactions</h2><p data-i18n="manageTransactions">Manage, search and filter your income and expenses.</p></div><button class="primary-btn" id="addFromTransactions">＋ <span data-i18n="addTransaction">Add transaction</span></button></div>
+        <article class="panel">
+          <div class="filters"><input id="searchInput" type="search" data-placeholder="searchPlaceholder" placeholder="Search category or description"><select id="typeFilter"><option value="" data-i18n="allTypes">All types</option><option value="income" data-i18n="income">Income</option><option value="expense" data-i18n="expenses">Expenses</option></select><input type="date" id="fromFilter" aria-label="From date"><input type="date" id="toFilter" aria-label="To date"></div>
+          <div class="quick-ranges"><button type="button" class="range-chip" data-range="today" data-i18n="rangeToday">Today</button><button type="button" class="range-chip" data-range="week" data-i18n="rangeWeek">This week</button><button type="button" class="range-chip" data-range="month" data-i18n="rangeMonth">This month</button><button type="button" class="range-chip" data-range="last30" data-i18n="range30">Last 30 days</button><button type="button" class="range-chip" data-range="all" data-i18n="rangeAll">All time</button></div>
+          <div class="list-summary" id="listSummary"></div>
+          <p class="table-hint" data-i18n="inlineHint">Tip: click any cell to edit it in place. Click a type badge to switch income/expense.</p>
+          <div class="table-scroll"><table><thead><tr><th data-i18n="date" data-sort="transaction_date">DATE</th><th data-i18n="category" data-sort="category">CATEGORY</th><th data-i18n="description" data-sort="description">DESCRIPTION</th><th data-i18n="type" data-sort="type">TYPE</th><th class="align-end" data-i18n="amount" data-sort="amount">AMOUNT</th><th class="align-end" data-i18n="actions">ACTIONS</th></tr></thead><tbody id="transactionsTable"></tbody></table></div>
+          <div id="transactionsEmpty" class="empty-state" data-i18n="noMatching">No matching transactions.</div>
+        </article>
+      </section>
+
+      <section id="reportsView" class="view hidden">
+        <div class="section-intro"><div><h2 data-i18n="businessReports">Business reports</h2><p data-i18n="reportsDesc">Understand trends and spending patterns.</p></div><button class="secondary-btn" id="printReport" type="button" data-i18n="printReport">Print report</button></div>
+        <div class="stats-grid report-stats"><article class="stat-card"><span data-i18n="totalIncome">Total income</span><strong id="reportIncome">0.00</strong></article><article class="stat-card"><span data-i18n="totalExpenses">Total expenses</span><strong id="reportExpenses">0.00</strong></article><article class="stat-card"><span data-i18n="netProfit">Net profit</span><strong id="reportProfit">0.00</strong></article></div>
+        <article class="panel report-panel"><div class="panel-heading"><div><h3 data-i18n="monthlyComparison">Monthly comparison</h3><p data-i18n="monthlyComparisonDesc">Income and expenses for the last six active months</p></div><select class="mini-select" id="reportType" aria-label="Chart type"><option value="bar" data-i18n="chartBar">Bars</option><option value="line" data-i18n="chartLine">Line</option></select></div><div class="chart-wrap report-chart"><canvas id="reportChart"></canvas></div></article>
+        <article class="panel"><div class="panel-heading"><div><h3 data-i18n="topExpenseCategories">Top expense categories</h3><p data-i18n="topExpenseDesc">Categories with the highest spending</p></div></div><div id="topCategories" class="category-list"></div><div id="topCategoriesEmpty" class="empty-state" data-i18n="noExpenseData">No expense data yet</div></article>
+        <article class="panel"><div class="panel-heading"><div><h3 data-i18n="budgetVsActual">Budget vs. actual</h3><p data-i18n="budgetsDesc">Monthly spending limits you set in Settings</p></div></div><div id="budgetList" class="category-list"></div><div id="budgetEmpty" class="empty-state" data-i18n="noBudgets">No budgets yet. Add some in Settings.</div></article>
+      </section>
+
+      <section id="debtsView" class="view hidden">
+        <div class="section-intro"><div><h2 data-i18n="debts">Debts</h2><p data-i18n="debtsDesc">Track money people owe you and money you owe.</p></div></div>
+        <div id="debtsRoot"></div>
+      </section>
+
+      <section id="usersView" class="view hidden">
+        <div class="section-intro"><div><h2 data-i18n="users">Users</h2><p data-i18n="usersDesc">Manage accounts and what each user is allowed to do.</p></div></div>
+        <div id="usersRoot"></div>
+      </section>
+
+      <section id="settingsView" class="view hidden">
+        <div class="section-intro"><div><h2 data-i18n="settings">Settings</h2><p data-i18n="settingsDesc">Customize your workspace. Everything saves automatically.</p></div></div>
+        <div id="settingsRoot"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="transactionModal">
+    <form class="modal" id="transactionForm">
+      <div class="modal-header"><div><div class="eyebrow" data-i18n="financialRecord">FINANCIAL RECORD</div><h2 id="modalTitle" data-i18n="addTransaction">Add transaction</h2></div><button type="button" class="close-btn" id="closeModal">×</button></div>
+      <input type="hidden" id="transactionId">
+      <div class="type-switch"><button type="button" class="type-option selected" data-type="income" data-i18n="income">Income</button><button type="button" class="type-option" data-type="expense" data-i18n="expenses">Expenses</button></div>
+      <label data-i18n="amount">Amount</label><div class="amount-input"><input id="amountInput" type="number" min="0.01" step="0.01" placeholder="0.00" required><span id="currencySuffix">EGP</span></div>
+      <label for="categoryInput" data-i18n="category">Category</label><input id="categoryInput" list="categoryOptions" autocomplete="off" required placeholder="e.g. Sales, Rent">
+      <div class="chips" id="categoryChips" aria-label="Quick pick"></div>
+      <datalist id="categoryOptions"></datalist>
+      <datalist id="allCategories"></datalist>
+      <datalist id="incomeCategories"></datalist>
+      <datalist id="expenseCategories"></datalist>
+      <label for="dateDay" data-i18n="date">Date</label>
+      <div class="date-triple" dir="ltr"><input id="dateDay" type="number" inputmode="numeric" min="1" max="31" placeholder="DD" aria-label="Day"><span>/</span><select id="dateMonth" aria-label="Month"></select><span>/</span><input id="dateYear" type="number" inputmode="numeric" min="1900" max="2200" placeholder="YYYY" aria-label="Year"></div>
+      <div class="chips"><button type="button" class="chip" data-date-shift="0" data-i18n="dateToday">Today</button><button type="button" class="chip" data-date-shift="-1" data-i18n="dateYesterday">Yesterday</button></div>
+      <input id="dateInput" type="hidden">
+      <label for="descriptionInput" data-i18n="description">Description</label><textarea id="descriptionInput" rows="3" placeholder="Add a short note (optional)"></textarea>
+      <div class="modal-actions"><button type="button" class="secondary-btn" id="cancelModal" data-i18n="cancel">Cancel</button><button type="submit" class="primary-btn" id="saveTransaction" data-i18n="saveTransaction">Save transaction</button></div>
+    </form>
+  </div>
+  <input type="file" id="importFile" accept="application/json" hidden>
+
+  <div class="emoji-pop hidden" id="emojiPop" role="dialog" aria-label="Choose icon">
+    <div class="emoji-grid" id="emojiGrid"></div>
+    <div class="emoji-custom">
+      <input id="emojiCustom" placeholder="😀" aria-label="Custom emoji">
+      <button type="button" class="secondary-btn" id="emojiApply" data-i18n="apply">OK</button>
+      <button type="button" class="secondary-btn" id="emojiReset" data-i18n="resetIcon">Reset</button>
+    </div>
+  </div>
+
+  <div class="auth-screen hidden" id="authScreen">
+    <div class="auth-card">
+      <button class="language-btn auth-lang" id="authLang" type="button">عربي</button>
+      <div class="auth-brand"><div class="brand-mark" id="authMark">₿</div><strong id="authName">7MOODY</strong></div>
+      <div class="auth-tabs hidden" id="authTabs">
+        <button type="button" class="auth-tab active" data-auth-tab="login" data-i18n="authLogin">Log in</button>
+        <button type="button" class="auth-tab" data-auth-tab="register" data-i18n="authRegister">Create account</button>
+      </div>
+      <h2 id="authTitle"></h2>
+      <p class="auth-sub" id="authSub"></p>
+      <form id="authForm" novalidate>
+        <label class="auth-field hidden" data-for="register"><span data-i18n="fullName">Full name</span><input id="authFullName" autocomplete="name"></label>
+        <label class="auth-field" data-for="login register forgot"><span data-i18n="email">Email</span><input id="authEmail" type="email" autocomplete="email" dir="ltr"></label>
+        <label class="auth-field" data-for="login register reset"><span data-i18n="password">Password</span><input id="authPassword" type="password" autocomplete="current-password" dir="ltr"></label>
+        <label class="auth-field hidden" data-for="register reset"><span data-i18n="confirmPassword">Confirm password</span><input id="authPassword2" type="password" autocomplete="new-password" dir="ltr"></label>
+        <div class="auth-msg" id="authMsg" role="alert"></div>
+        <button type="submit" class="primary-btn auth-submit" id="authSubmit"></button>
+        <button type="button" class="text-btn auth-forgot hidden" id="authForgot" data-i18n="forgotPassword">Forgot password?</button>
+      </form>
+      <div class="auth-pending hidden" id="authPending">
+        <div class="btn-row">
+          <button type="button" class="primary-btn" id="authRetry" data-i18n="checkAgain">Check again</button>
+          <button type="button" class="secondary-btn" id="authLogout" data-i18n="logout">Log out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
